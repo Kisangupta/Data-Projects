@@ -58,7 +58,7 @@ def ingest_sample():
 @app.post("/query")
 def query(req: QueryRequest):
     if engine.count == 0:
-        raise HTTPException(503, "The demo knowledge base could not be loaded")
+        raise HTTPException(409, "The demo knowledge base could not be loaded")
     return engine.query(req.question, req.top_k)
 
 
