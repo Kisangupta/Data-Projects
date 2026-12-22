@@ -97,7 +97,7 @@ ul.clean{padding-left:19px;margin:8px 0;color:#596d82;font-size:12px;line-height
 <div class="grid">
 <section class="panel"><div class="panelhead"><span class="step">01</span><h2>Ask the knowledge base</h2></div><p class="sub">Ask a question about the bundled sample insurance documents. Answers include retrieved evidence and source references.</p>
 <textarea id="q" maxlength="2000" placeholder="e.g. What should I check before buying a life insurance policy?"></textarea>
-<div class="actions"><button id="askBtn" onclick="ask()">Ask InsureGuide ↗</button><span class="muted">Try a question about benefits or claims.</span></div>
+<div class="actions"><button id="askBtn" type="button">Ask InsureGuide ↗</button><span class="muted">Try a question about benefits or claims.</span></div>
 <div id="qaResult" class="result hidden"><h3>Answer</h3><div id="answer"></div><div id="citations"></div></div>
 </section>
 <section class="panel"><div class="panelhead"><span class="step">02</span><h2>Review a life policy</h2></div><p class="sub">Upload a text-based policy PDF. InsureGuide extracts its contents and creates a customer-friendly review with source page references.</p>
@@ -110,26 +110,93 @@ ul.clean{padding-left:19px;margin:8px 0;color:#596d82;font-size:12px;line-height
 <footer class="footer"><span>InsureGuide · Built by Krishna Gupta</span><span>Evidence-grounded RAG · Life insurance document review</span></footer>
 </main>
 <script>
-const $=id=>document.getElementById(id);
-async function api(url,options={}){const r=await fetch(url,options);let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.detail||"Request failed ("+r.status+")");return d}
-function addText(parent,tag,text,cls){const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text??"";parent.append(e);return e}
-async function ask(){const question=$("q").value.trim();if(question.length<3){$("qaResult").classList.remove("hidden");$("answer").textContent="Please enter a longer question.";return}const btn=$("askBtn");btn.disabled=true;btn.textContent="Searching evidence…";$("qaResult").classList.remove("hidden");$("answer").textContent="Retrieving relevant passages and preparing your answer…";$("citations").replaceChildren();try{const d=await api("/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,top_k:4})});$("answer").textContent=d.answer;const h=addText($("citations"),"h3","Retrieved evidence");h.style.marginTop="18px";for(const c of d.citations||[]){addText($("citations"),"div",c.source+" · Page "+(c.page??"N/A")+" · Match "+c.score+"\n"+c.excerpt,"evidence")}}catch(e){$("answer").textContent=e.message}finally{btn.disabled=false;btn.textContent="Ask InsureGuide ↗"}}
-const fileInput=$("file"),drop=$("reviewForm");
-function setFile(f){if(!f)return;if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){$("uploadStatus").textContent="Please select a PDF file.";fileInput.value="";$("reviewBtn").disabled=true;return}if(f.size>10*1024*1024){$("uploadStatus").textContent="File exceeds the 10 MB limit.";fileInput.value="";$("reviewBtn").disabled=true;return}fileInput.files.length&&($("fileName").textContent=f.name);$("fileName").textContent=f.name+" · "+(f.size/1024/1024).toFixed(2)+" MB";$("reviewBtn").disabled=false;$("uploadStatus").textContent="Ready to review. The file will be sent securely to the demo API for processing."}
-fileInput.addEventListener("change",()=>setFile(fileInput.files[0]));
-["dragenter","dragover"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add("drag")}));
-["dragleave","drop"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove("drag")}));
-drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(!f)return;const dt=new DataTransfer();dt.items.add(f);fileInput.files=dt.files;setFile(f)});
-function section(title,items,mapper){if(!Array.isArray(items)||!items.length)return;const wrap=document.createElement("section");wrap.style.marginTop="20px";addText(wrap,"h3",title);const cards=document.createElement("div");cards.className="cards";items.forEach(x=>{const card=document.createElement("article");card.className="item";mapper(card,x);cards.append(card)});wrap.append(cards);$("reviewOutput").append(wrap)}
-function renderReview(d){const root=$("reviewOutput");root.replaceChildren();addText(root,"div",d.document_summary||"Summary not provided.","summary");if(d.policy_type)addText(root,"p","Policy type: "+d.policy_type,"muted");
-section("Key policy terms",d.key_terms,(c,x)=>{addText(c,"strong",x.label);addText(c,"p",x.value);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
-section("Benefits identified",d.benefits,(c,x)=>{addText(c,"strong",x.title);addText(c,"p",x.explanation);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
-section("Things to pay attention to",d.customer_attention,(c,x)=>{const sev=(x.severity||"Medium").toLowerCase();addText(c,"span",x.severity||"Review","severity "+(sev==="high"?"high":sev==="low"?"low":"medium"));addText(c,"strong",x.title);addText(c,"p",x.why_it_matters);if(x.what_to_check)addText(c,"p","What to check: "+x.what_to_check);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
-section("Exclusions and limits",d.exclusions_and_limits,(c,x)=>{addText(c,"strong",x.title);addText(c,"p",x.explanation);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
-section("Missing or unclear information",d.missing_or_unclear,(c,x)=>{addText(c,"strong",x.item);addText(c,"p",x.explanation)});
-function listSection(title,items){if(!items?.length)return;const s=document.createElement("section");s.style.marginTop="20px";addText(s,"h3",title);const ul=document.createElement("ul");ul.className="clean";items.forEach(x=>addText(ul,"li",typeof x==="string"?x:JSON.stringify(x)));s.append(ul);root.append(s)}
-listSection("Questions to ask your insurer",d.questions_to_ask_insurer);listSection("Review limitations",d.limitations);addText(root,"p",d.analysis_scope||"","muted");addText(root,"p",d.review_notice||"","notice")}
-$("reviewForm").addEventListener("submit",async(e)=>{e.preventDefault();const f=fileInput.files&&fileInput.files[0];const btn=$("reviewBtn");if(!f){$("uploadStatus").textContent="Please choose a PDF before starting the review.";return}if(!f.name.toLowerCase().endsWith(".pdf")||f.size>10*1024*1024){$("uploadStatus").textContent="Choose a valid PDF no larger than 10 MB.";return}btn.disabled=true;btn.textContent="Analysing policy…";$("uploadStatus").textContent="Upload started. Extracting policy text and preparing your review…";$("reviewOutput").textContent="Review in progress. Please keep this page open.";const body=new FormData();body.append("file",f);try{const d=await api("/review/life-policy",{method:"POST",body});renderReview(d);$("uploadStatus").textContent="Review complete · "+f.name;$("reviewOutput").scrollIntoView({behavior:"smooth",block:"start"})}catch(e){$("reviewOutput").textContent="Review failed: "+e.message;$("uploadStatus").textContent="The PDF was selected, but the server could not complete the analysis. See the error below."}finally{btn.disabled=false;btn.textContent="Review policy ↗"}});
+(() => {
+  function init() {
+    const $ = id => document.getElementById(id);
+    const askBtn = $("askBtn"), reviewForm = $("reviewForm"), fileInput = $("file");
+    const setText = (id, value) => { const el=$(id); if(el) el.textContent=value; };
+    async function api(url, options={}) {
+      const response = await fetch(url, options);
+      let data={}; try { data=await response.json(); } catch {}
+      if(!response.ok) throw new Error(data.detail || "Request failed ("+response.status+")");
+      return data;
+    }
+    function addText(parent, tag, value, cls) {
+      const el=document.createElement(tag); if(cls) el.className=cls;
+      el.textContent=value ?? ""; parent.append(el); return el;
+    }
+    async function ask() {
+      const question=$("q").value.trim();
+      const result=$("qaResult"), answer=$("answer"), citations=$("citations");
+      if(question.length<3){result.classList.remove("hidden");answer.textContent="Please enter a longer question.";return;}
+      askBtn.disabled=true; askBtn.textContent="Searching evidence…";
+      result.classList.remove("hidden"); answer.textContent="Retrieving relevant passages…"; citations.replaceChildren();
+      try {
+        const data=await api("/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,top_k:4})});
+        answer.textContent=data.answer || "No answer was returned.";
+        addText(citations,"h3","Retrieved evidence");
+        for(const item of data.citations || []) addText(citations,"div",
+          (item.source||"Source")+" · Page "+(item.page??"N/A")+" · Match "+(item.score??"N/A")+"\n"+(item.excerpt||""),"evidence");
+      } catch(error) { answer.textContent="Query failed: "+error.message; }
+      finally { askBtn.disabled=false; askBtn.textContent="Ask InsureGuide ↗"; }
+    }
+    function setFile(file) {
+      if(!file) return;
+      if(file.type!=="application/pdf" && !file.name.toLowerCase().endsWith(".pdf")) {
+        setText("uploadStatus","Please select a PDF file."); fileInput.value=""; $("reviewBtn").disabled=true; return;
+      }
+      if(file.size>10*1024*1024) {
+        setText("uploadStatus","File exceeds the 10 MB limit."); fileInput.value=""; $("reviewBtn").disabled=true; return;
+      }
+      setText("fileName",file.name+" · "+(file.size/1024/1024).toFixed(2)+" MB");
+      $("reviewBtn").disabled=false; setText("uploadStatus","Ready to review.");
+    }
+    function addSection(root,title,items,renderItem) {
+      if(!Array.isArray(items)||!items.length) return;
+      const section=document.createElement("section"); section.style.marginTop="20px";
+      addText(section,"h3",title);
+      const cards=document.createElement("div"); cards.className="cards";
+      items.forEach(item=>{const card=document.createElement("article");card.className="item";renderItem(card,item);cards.append(card);});
+      section.append(cards);root.append(section);
+    }
+    function renderReview(data) {
+      const root=$("reviewOutput"); root.replaceChildren();
+      addText(root,"div",data.document_summary||"Summary not provided.","summary");
+      if(data.policy_type)addText(root,"p","Policy type: "+data.policy_type,"muted");
+      addSection(root,"Key policy terms",data.key_terms,(c,x)=>{addText(c,"strong",x.label);addText(c,"p",x.value);if(x.source)addText(c,"p","Source: "+x.source,"muted");});
+      addSection(root,"Benefits identified",data.benefits,(c,x)=>{addText(c,"strong",x.title);addText(c,"p",x.explanation);if(x.source)addText(c,"p","Source: "+x.source,"muted");});
+      addSection(root,"Things to pay attention to",data.customer_attention,(c,x)=>{const sev=(x.severity||"Medium").toLowerCase();addText(c,"span",x.severity||"Review","severity "+(sev==="high"?"high":sev==="low"?"low":"medium"));addText(c,"strong",x.title);addText(c,"p",x.why_it_matters);if(x.what_to_check)addText(c,"p","What to check: "+x.what_to_check);if(x.source)addText(c,"p","Source: "+x.source,"muted");});
+      addSection(root,"Exclusions and limits",data.exclusions_and_limits,(c,x)=>{addText(c,"strong",x.title);addText(c,"p",x.explanation);if(x.source)addText(c,"p","Source: "+x.source,"muted");});
+      addSection(root,"Missing or unclear information",data.missing_or_unclear,(c,x)=>{addText(c,"strong",x.item);addText(c,"p",x.explanation);});
+      for(const [title,items] of [["Questions to ask your insurer",data.questions_to_ask_insurer],["Review limitations",data.limitations]]) {
+        if(!items?.length) continue; const section=document.createElement("section");section.style.marginTop="20px";addText(section,"h3",title);
+        const ul=document.createElement("ul");ul.className="clean";items.forEach(x=>addText(ul,"li",typeof x==="string"?x:JSON.stringify(x)));section.append(ul);root.append(section);
+      }
+      addText(root,"p",data.analysis_scope||"","muted");addText(root,"p",data.review_notice||"","notice");
+    }
+    askBtn.addEventListener("click",event=>{event.preventDefault();ask();});
+    $("reviewBtn").type="submit";
+    fileInput.addEventListener("change",()=>setFile(fileInput.files[0]));
+    ["dragenter","dragover"].forEach(name=>reviewForm.addEventListener(name,event=>{event.preventDefault();reviewForm.classList.add("drag");}));
+    ["dragleave","drop"].forEach(name=>reviewForm.addEventListener(name,event=>{event.preventDefault();reviewForm.classList.remove("drag");}));
+    reviewForm.addEventListener("drop",event=>{
+      const file=event.dataTransfer.files[0];if(!file)return;
+      const transfer=new DataTransfer();transfer.items.add(file);fileInput.files=transfer.files;setFile(file);
+    });
+    reviewForm.addEventListener("submit",async event=>{
+      event.preventDefault();
+      const file=fileInput.files[0],button=$("reviewBtn");
+      if(!file){setText("uploadStatus","Please choose a PDF before starting the review.");return;}
+      if(!file.name.toLowerCase().endsWith(".pdf")||file.size>10*1024*1024){setText("uploadStatus","Choose a valid PDF no larger than 10 MB.");return;}
+      button.disabled=true;button.textContent="Analysing policy…";setText("uploadStatus","Upload started…");setText("reviewOutput","Review in progress…");
+      const body=new FormData();body.append("file",file);
+      try {const data=await api("/review/life-policy",{method:"POST",body});renderReview(data);setText("uploadStatus","Review complete · "+file.name);$("reviewOutput").scrollIntoView({behavior:"smooth",block:"start"});}
+      catch(error){setText("reviewOutput","Review failed: "+error.message);setText("uploadStatus","The server could not complete the analysis.");}
+      finally{button.disabled=false;button.textContent="Review policy ↗";}
+    });
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",init,{once:true}); else init();
+})();
 </script></body></html>"""
 
 
