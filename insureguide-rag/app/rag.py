@@ -83,7 +83,7 @@ class RAGEngine:
         if not passages or passages[0]["score"] < self.cfg.similarity_threshold:
             return ABSTAIN, True
         if not self.cfg.groq_api_key:
-            answer = "Based on the indexed documents:\\n\\n" + "\\n\\n".join(
+            answer = "Based on the indexed documents:\\n\\n" + "\n\n".join(
                 f"[{p['source']}, page {p.get('page') or 'N/A'}] {p['text'][:650]}"
                 for p in passages
             )
@@ -108,7 +108,7 @@ class RAGEngine:
             return response.json()["choices"][0]["message"]["content"].strip(), False
         except (requests.RequestException, KeyError, ValueError):
             logger.exception("LLM generation failed")
-            answer = "The language-model service is unavailable. Here is the retrieved evidence instead:\\n\\n" + "\\n\\n".join(
+            answer = "The language-model service is unavailable. Here is the retrieved evidence instead:\\n\\n" + "\n\n".join(
                 f"[{p['source']}, page {p.get('page') or 'N/A'}] {p['text'][:650]}"
                 for p in passages
             )
