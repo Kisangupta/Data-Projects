@@ -108,7 +108,10 @@ def test_policy_review_rejects_resume_text(monkeypatch):
 def test_policy_review_accepts_distinctive_policy_wording(monkeypatch):
     policy_text = (
         "Policy Number 12345. The life assured is covered under this policy schedule. "
-        "The sum assured is payable as a death benefit. The nominee will receive the maturity benefit."
+        "The sum assured is payable as a death benefit. The nominee will receive the maturity benefit. "
+        "The policyholder must pay premiums according to the premium payment term stated in the schedule. "
+        "A grace period applies when a premium is not paid by its due date. The policy wording also explains "
+        "the conditions for surrender value, exclusions, and the process for submitting a claim."
     )
     monkeypatch.setattr(
         main.engine,
