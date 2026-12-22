@@ -15,6 +15,8 @@ def test_home():
     response = client.get("/")
     assert response.status_code == 200
     assert "InsureGuide" in response.text
+    assert "Review a life policy" in response.text
+    assert "Choose PDF" in response.text
 
 
 def test_query_requires_index():
@@ -31,4 +33,20 @@ def test_query_requires_index():
 
 def test_blank_question_is_rejected():
     response = client.post("/query", json={"question": "   "})
+    assert response.status_code == 422
+
+
+def test_policy_review_rejects_non_pdf():
+    response = client.post(
+        "/review/life-policy",
+        files={"file": ("policy.txt", b"not a pdf", "text/plain")},
+    )
+    assert response.status_code == 400
+
+
+def test_policy_review_rejects_invalid_pdf_header():
+    response = client.post(
+        "/review/life-policy",
+        files={"file": ("policy.pdf", b"not really a pdf", "application/pdf")},
+    )
     assert response.status_code == 422
