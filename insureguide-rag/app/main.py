@@ -9,8 +9,8 @@ from app.life_review import review_life_policy
 
 app = FastAPI(
     title="InsureGuide RAG API",
-    description="Evidence-grounded question answering over synthetic insurance documents.",
-    version="2.0.0",
+    description="Evidence-grounded insurance document assistant for consumers.",
+    version="1.1.0",
 )
 engine = RAGEngine()
 SAMPLE_DIR = Path(__file__).resolve().parent.parent / "data" / "sample_docs"
@@ -24,24 +24,112 @@ def load_demo_knowledge_base():
         engine.add_documents(docs)
 
 
-# Serverless instances are ephemeral: load the small, public demo corpus at cold start.
+# Serverless instances are ephemeral: load the small public demo corpus at cold start.
 load_demo_knowledge_base()
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home():
-    return """<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>InsureGuide</title><style>
-:root{color-scheme:light}body{font:16px system-ui;max-width:960px;margin:36px auto;padding:0 20px;background:#f4f7fb;color:#172033}.hero{padding:30px;border-radius:18px;background:#102c46;color:white}.hero p{color:#d7e5f3;line-height:1.6}.pill{display:inline-block;background:#d9f4e5;color:#14532d;border-radius:20px;padding:5px 10px;font-size:12px;font-weight:700}.card{background:white;padding:22px;border:1px solid #dfe7f1;border-radius:14px;margin:16px 0}h1{margin:10px 0;font-size:36px}h2{font-size:18px}textarea{width:100%;min-height:110px;padding:12px;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:9px;font:inherit}button{background:#145b8f;color:white;border:0;border-radius:8px;padding:11px 16px;margin:8px 5px 0 0;cursor:pointer;font-weight:600}.muted{color:#64748b;font-size:13px}.answer{white-space:pre-wrap;line-height:1.7}.cite{background:#f3f7fc;border-left:3px solid #7da5ce;padding:10px;margin:9px 0;font-size:13px;white-space:pre-wrap}.notice{background:#fff7e6;padding:12px;border-radius:10px;color:#744b00;font-size:13px}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}@media(max-width:700px){body{margin:18px auto}.hero{padding:22px}h1{font-size:30px}}</style></head><body>
-<section class="hero"><span class="pill">LIVE PORTFOLIO DEMO</span><h1>InsureGuide</h1><p>Ask questions across sample policy and compliance documents. Answers are grounded in retrieved passages, include source citations and abstain when evidence is insufficient.</p><div class="row"><span class="pill">TF-IDF retrieval</span><span class="pill">Groq LLM</span><span class="pill">Source citations</span><span class="pill">Abstention</span></div></section>
-<section class="card"><h2>Knowledge base</h2><p id="status" class="muted">Connecting…</p><p class="muted">This public demo uses a bundled synthetic knowledge base. Documents are reloaded when a serverless instance starts.</p></section>
-<section class="card"><h2>Ask InsureGuide</h2><textarea id="q" maxlength="2000" placeholder="What should a customer review before purchasing a policy?"></textarea><button onclick="ask()">Ask InsureGuide</button><p class="muted">Try: “What should a customer check before buying a policy?”</p></section>
-<section class="card"><h2>Answer</h2><div id="answer" class="answer muted">Your answer will appear here.</div><div id="citations"></div></section>
-<p class="notice">Portfolio demonstration only. Sample documents are synthetic and do not represent any insurer's actual terms. Do not enter personal, customer or confidential information. Verify real policy and regulatory information against official publications.</p>
+    return """<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#102b46">
+<title>InsureGuide | Understand your policy</title>
+<style>
+:root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#17263b;background:#f3f6fa;font-synthesis:none}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 85% 0%,#e5eff8 0,transparent 28rem),#f4f7fb}
+.shell{max-width:1120px;margin:auto;padding:34px 24px 56px}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:22px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:800;letter-spacing:-.4px;color:#102b46}
+.logo{width:36px;height:36px;border-radius:11px;background:#0e5b82;color:#fff;display:grid;place-items:center;font-size:19px}
+.topnote{font-size:12px;color:#66778c;border:1px solid #dce5ee;background:#fff;padding:8px 12px;border-radius:99px}
+.hero{background:linear-gradient(120deg,#102b46,#17496a 72%,#17617c);border-radius:22px;padding:38px 42px;color:#fff;box-shadow:0 18px 45px #163a561c;position:relative;overflow:hidden}
+.hero:after{content:"";position:absolute;width:300px;height:300px;border:1px solid #ffffff20;border-radius:50%;right:-75px;top:-150px;box-shadow:0 0 0 35px #ffffff08,0 0 0 75px #ffffff06}
+.eyebrow{font-size:11px;letter-spacing:1.5px;text-transform:uppercase;color:#a9d9dc;font-weight:800}
+h1{font-size:clamp(32px,5vw,48px);letter-spacing:-1.8px;line-height:1.08;margin:13px 0}
+.hero p{max-width:670px;color:#d5e4ef;line-height:1.7;margin:0;font-size:15px}
+.tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:22px}.tag{font-size:11px;font-weight:700;padding:7px 11px;border-radius:99px;background:#ffffff17;border:1px solid #ffffff26;color:#e4f4f3}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:20px}
+.panel{background:#fff;border:1px solid #e1e8f0;border-radius:17px;padding:24px;box-shadow:0 5px 18px #102b4608}
+.panel.wide{grid-column:1/-1}
+.panelhead{display:flex;align-items:center;gap:11px;margin-bottom:8px}
+.step{width:29px;height:29px;border-radius:9px;background:#eaf3f8;color:#155577;display:grid;place-items:center;font-size:13px;font-weight:800}
+h2{font-size:17px;letter-spacing:-.3px;margin:0}
+.sub{font-size:13px;color:#708096;line-height:1.55;margin:5px 0 18px}
+textarea{width:100%;min-height:112px;resize:vertical;border:1px solid #d5dee8;border-radius:11px;padding:13px 14px;font:14px inherit;color:#17263b;outline:none}
+textarea:focus,input:focus{border-color:#2a7aa0;box-shadow:0 0 0 3px #2a7aa018}
+button{border:0;border-radius:10px;background:#125b82;color:#fff;padding:11px 16px;font-size:13px;font-weight:750;cursor:pointer;transition:.15s}
+button:hover{background:#0d4869;transform:translateY(-1px)}button:disabled{opacity:.55;cursor:wait;transform:none}
+.secondary{background:#edf4f8;color:#18506c}.secondary:hover{background:#e1edf4;color:#123e58}
+.actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px}
+.muted{font-size:12px;color:#8290a2}
+.drop{border:1.5px dashed #b8cad9;border-radius:13px;padding:22px;text-align:center;background:#f8fbfd;transition:.15s}
+.drop.drag{background:#eaf4f9;border-color:#287ba0}
+.drop strong{display:block;font-size:13px;margin:8px 0 4px}.drop small{color:#8190a1;font-size:11px}
+.fileicon{width:40px;height:40px;border-radius:12px;margin:auto;background:#e5f0f6;color:#176184;display:grid;place-items:center;font-size:20px}
+#fileName{font-size:12px;color:#245c76;margin-top:10px;overflow-wrap:anywhere}
+#status{display:flex;align-items:center;gap:8px;font-size:12px;color:#64758a;margin-top:14px}
+.dot{width:8px;height:8px;border-radius:50%;background:#22a477}
+#answer{white-space:pre-wrap;line-height:1.7;font-size:14px;color:#26384c}
+.result{margin-top:18px;border-top:1px solid #edf1f5;padding-top:18px}
+.result h3{font-size:14px;margin:0 0 10px}
+.evidence{background:#f4f8fb;border-left:3px solid #77a9c4;padding:11px 13px;border-radius:0 8px 8px 0;margin:8px 0;font-size:12px;color:#53677c;white-space:pre-wrap;line-height:1.55}
+.hidden{display:none!important}
+.notice{margin-top:20px;border:1px solid #f0dfb7;background:#fff9eb;color:#775a22;padding:13px 15px;border-radius:12px;font-size:11px;line-height:1.6}
+.footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:#8a97a7;font-size:11px;padding:20px 3px}
+#reviewOutput{margin-top:20px}
+.summary{background:#f0f7fa;border:1px solid #dbeaf0;border-radius:12px;padding:15px;font-size:13px;line-height:1.65}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.item{border:1px solid #e5ebf1;border-radius:11px;padding:13px;background:#fff}
+.item strong{display:block;font-size:13px;margin-bottom:6px}
+.item p{font-size:12px;color:#65758a;line-height:1.55;margin:0}
+.severity{display:inline-block;border-radius:99px;padding:3px 8px;font-size:10px;font-weight:800;margin:0 0 8px}
+.high{background:#fff0ed;color:#b44534}.medium{background:#fff7e5;color:#94650b}.low{background:#eaf6ef;color:#28724a}
+ul.clean{padding-left:19px;margin:8px 0;color:#596d82;font-size:12px;line-height:1.8}
+@media(max-width:760px){.shell{padding:20px 14px 38px}.hero{padding:27px 23px}.grid{grid-template-columns:1fr}.panel.wide{grid-column:auto}.cards{grid-template-columns:1fr}.topnote{display:none}}
+</style>
+</head>
+<body><main class="shell">
+<header class="topbar"><div class="brand"><span class="logo">✦</span> INSUREGUIDE</div><span class="topnote">AI-powered policy companion · Portfolio demo</span></header>
+<section class="hero"><div class="eyebrow">Understand the fine print</div><h1>Your policy.<br>Made clearer.</h1><p>Explore insurance documents with evidence-grounded AI. Ask questions about coverage or upload a life insurance policy to surface benefits, exclusions and important things to check.</p><div class="tags"><span class="tag">Document-grounded answers</span><span class="tag">Page-level references</span><span class="tag">Customer-first review</span><span class="tag">Evidence-aware AI</span></div></section>
+<div class="grid">
+<section class="panel"><div class="panelhead"><span class="step">01</span><h2>Ask the knowledge base</h2></div><p class="sub">Ask a question about the bundled sample insurance documents. Answers include retrieved evidence and source references.</p>
+<textarea id="q" maxlength="2000" placeholder="e.g. What should I check before buying a life insurance policy?"></textarea>
+<div class="actions"><button id="askBtn" onclick="ask()">Ask InsureGuide ↗</button><span class="muted">Try a question about benefits or claims.</span></div>
+<div id="qaResult" class="result hidden"><h3>Answer</h3><div id="answer"></div><div id="citations"></div></div>
+</section>
+<section class="panel"><div class="panelhead"><span class="step">02</span><h2>Review a life policy</h2></div><p class="sub">Upload a text-based policy PDF. InsureGuide extracts its contents and creates a customer-friendly review with source page references.</p>
+<div class="drop" id="drop"><div class="fileicon">⇧</div><strong>Drop your policy PDF here</strong><small>or choose a file · PDF only · maximum 10 MB</small><input id="file" type="file" accept="application/pdf,.pdf" class="hidden"><div id="fileName"></div><div class="actions" style="justify-content:center"><button class="secondary" id="chooseBtn" type="button">Choose PDF</button><button id="reviewBtn" type="button" disabled>Review policy ↗</button></div></div>
+<div id="uploadStatus" class="muted" style="margin-top:12px">Your document is processed for this request; it is not saved as a permanent knowledge-base record.</div>
+</section>
+<section class="panel wide"><div class="panelhead"><span class="step">03</span><h2>Policy review results</h2></div><p class="sub">Your analysis will appear here after you upload a policy PDF.</p><div id="reviewOutput" class="muted">No document reviewed yet.</div></section>
+</div>
+<div class="notice"><strong>Important:</strong> InsureGuide is an AI-assisted educational demo, not financial, legal or insurance advice. Sample knowledge-base documents are synthetic. Uploaded documents are analysed from extractable text only; scanned PDFs and OCR are not supported. Do not upload personal identifiers, customer records or confidential documents. Always verify policy terms with the insurer and read the complete policy wording.</div>
+<footer class="footer"><span>InsureGuide · Built by Krishna Gupta</span><span>Evidence-grounded RAG · Life insurance document review</span></footer>
+</main>
 <script>
-const el=id=>document.getElementById(id);async function call(url,options={}){const r=await fetch(url,options);const d=await r.json();if(!r.ok)throw new Error(d.detail||"Request failed");return d}
-async function status(){try{const d=await call("/health");el("status").textContent="Service online · "+d.indexed_chunks+" sample chunks indexed"}catch(e){el("status").textContent="Service status unavailable: "+e.message}}
-async function ask(){const question=el("q").value.trim();if(question.length<3){el("answer").textContent="Enter a question of at least 3 characters.";return}el("answer").textContent="Retrieving evidence and generating an answer…";el("citations").replaceChildren();try{const d=await call("/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,top_k:4})});el("answer").textContent=d.answer;const h=document.createElement("h3");h.textContent="Retrieved evidence";el("citations").append(h);for(const c of d.citations){const div=document.createElement("div");div.className="cite";div.textContent=c.source+" · Page "+(c.page??"N/A")+" · Similarity "+c.score+"\\n"+c.excerpt;el("citations").append(div)}}catch(e){el("answer").textContent=e.message}}
-status();</script></body></html>"""
+const $=id=>document.getElementById(id);
+async function api(url,options={}){const r=await fetch(url,options);let d={};try{d=await r.json()}catch{}if(!r.ok)throw new Error(d.detail||"Request failed ("+r.status+")");return d}
+function addText(parent,tag,text,cls){const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=text??"";parent.append(e);return e}
+async function ask(){const question=$("q").value.trim();if(question.length<3){$("qaResult").classList.remove("hidden");$("answer").textContent="Please enter a longer question.";return}const btn=$("askBtn");btn.disabled=true;btn.textContent="Searching evidence…";$("qaResult").classList.remove("hidden");$("answer").textContent="Retrieving relevant passages and preparing your answer…";$("citations").replaceChildren();try{const d=await api("/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,top_k:4})});$("answer").textContent=d.answer;const h=addText($("citations"),"h3","Retrieved evidence");h.style.marginTop="18px";for(const c of d.citations||[]){addText($("citations"),"div",c.source+" · Page "+(c.page??"N/A")+" · Match "+c.score+"\n"+c.excerpt,"evidence")}}catch(e){$("answer").textContent=e.message}finally{btn.disabled=false;btn.textContent="Ask InsureGuide ↗"}}
+const fileInput=$("file"),drop=$("drop");
+function setFile(f){if(!f)return;if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){$("uploadStatus").textContent="Please select a PDF file.";fileInput.value="";$("reviewBtn").disabled=true;return}if(f.size>10*1024*1024){$("uploadStatus").textContent="File exceeds the 10 MB limit.";fileInput.value="";$("reviewBtn").disabled=true;return}fileInput.files.length&&($("fileName").textContent=f.name);$("fileName").textContent=f.name+" · "+(f.size/1024/1024).toFixed(2)+" MB";$("reviewBtn").disabled=false;$("uploadStatus").textContent="Ready to review. The file will be sent securely to the demo API for processing."}
+$("chooseBtn").addEventListener("click",()=>fileInput.click());fileInput.addEventListener("change",()=>setFile(fileInput.files[0]));
+["dragenter","dragover"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add("drag")}));
+["dragleave","drop"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove("drag")}));
+drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(!f)return;const dt=new DataTransfer();dt.items.add(f);fileInput.files=dt.files;setFile(f)});
+function section(title,items,mapper){if(!Array.isArray(items)||!items.length)return;const wrap=document.createElement("section");wrap.style.marginTop="20px";addText(wrap,"h3",title);const cards=document.createElement("div");cards.className="cards";items.forEach(x=>{const card=document.createElement("article");card.className="item";mapper(card,x);cards.append(card)});wrap.append(cards);$("reviewOutput").append(wrap)}
+function renderReview(d){const root=$("reviewOutput");root.replaceChildren();addText(root,"div",d.document_summary||"Summary not provided.","summary");if(d.policy_type)addText(root,"p","Policy type: "+d.policy_type,"muted");
+section("Key policy terms",d.key_terms,(c,x)=>{addText(c,"strong",x.label);addText(c,"p",x.value);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
+section("Benefits identified",d.benefits,(c,x)=>{addText(c,"strong",x.title);addText(c,"p",x.explanation);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
+section("Things to pay attention to",d.customer_attention,(c,x)=>{const sev=(x.severity||"Medium").toLowerCase();addText(c,"span",x.severity||"Review","severity "+(sev==="high"?"high":sev==="low"?"low":"medium"));addText(c,"strong",x.title);addText(c,"p",x.why_it_matters);if(x.what_to_check)addText(c,"p","What to check: "+x.what_to_check);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
+section("Exclusions and limits",d.exclusions_and_limits,(c,x)=>{addText(c,"strong",x.title);addText(c,"p",x.explanation);if(x.source)addText(c,"p","Source: "+x.source,"muted")});
+section("Missing or unclear information",d.missing_or_unclear,(c,x)=>{addText(c,"strong",x.item);addText(c,"p",x.explanation)});
+function listSection(title,items){if(!items?.length)return;const s=document.createElement("section");s.style.marginTop="20px";addText(s,"h3",title);const ul=document.createElement("ul");ul.className="clean";items.forEach(x=>addText(ul,"li",typeof x==="string"?x:JSON.stringify(x)));s.append(ul);root.append(s)}
+listSection("Questions to ask your insurer",d.questions_to_ask_insurer);listSection("Review limitations",d.limitations);addText(root,"p",d.analysis_scope||"","muted");addText(root,"p",d.review_notice||"","notice")}
+$("reviewBtn").addEventListener("click",async()=>{const f=fileInput.files[0];if(!f)return;const btn=$("reviewBtn");btn.disabled=true;btn.textContent="Analysing policy…";$("uploadStatus").textContent="Extracting PDF text and preparing the customer review. This may take up to a minute."; $("reviewOutput").textContent="Review in progress…";const form=new FormData();form.append("file",f);try{const d=await api("/review/life-policy",{method:"POST",body:form});renderReview(d);$("uploadStatus").textContent="Review complete · "+f.name;$("reviewOutput").scrollIntoView({behavior:"smooth",block:"start"})}catch(e){$("reviewOutput").textContent=e.message;$("uploadStatus").textContent="Could not complete the review. Check that the PDF contains selectable text and try again."}finally{btn.disabled=false;btn.textContent="Review policy ↗"}});
+</script></body></html>"""
 
 
 @app.get("/health")
@@ -51,7 +139,7 @@ def health():
 
 @app.post("/ingest/sample")
 def ingest_sample():
-    # Retained for API compatibility; sample documents are loaded automatically.
+    # Retained for API compatibility; sample documents load automatically.
     return {"status": "ready", "chunks_added": 0, "total_chunks": engine.count}
 
 
@@ -64,7 +152,7 @@ def query(req: QueryRequest):
 
 @app.post("/review/life-policy")
 async def review_life_policy_endpoint(file: UploadFile = File(...)):
-    """Analyse a customer-provided life insurance policy PDF for review points."""
+    """Analyse a customer-provided life insurance policy PDF."""
     filename = (file.filename or "").strip()
     if not filename.lower().endswith(".pdf"):
         raise HTTPException(400, "Please upload a PDF policy document")
@@ -73,14 +161,14 @@ async def review_life_policy_endpoint(file: UploadFile = File(...)):
         raise HTTPException(400, "The uploaded file is empty")
     if len(raw) > 10 * 1024 * 1024:
         raise HTTPException(413, "PDF must be 10 MB or smaller")
+    if not raw.startswith(b"%PDF-"):
+        raise HTTPException(422, "The file does not appear to be a valid PDF")
     try:
         docs = engine.parse_file(filename, raw)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     if not docs:
-        raise HTTPException(422, "No readable text was found in this PDF. Scanned PDFs are not supported yet.")
-    # Index this document for follow-up questions in the current serverless instance.
-    engine.add_documents(docs)
+        raise HTTPException(422, "No readable text was found. Scanned PDFs are not supported yet.")
     try:
         return review_life_policy(docs, engine.cfg)
     except RuntimeError as exc:
