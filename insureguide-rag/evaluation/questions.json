@@ -1,0 +1,7 @@
+[
+  {"question":"What should a customer review before buying a policy?","expected_source":"demo_policy_buying_checklist.md","type":"answerable"},
+  {"question":"What documents might be requested for a claim?","expected_source":"demo_claims_faq.md","type":"answerable"},
+  {"question":"What is a regulatory circular?","expected_source":"demo_compliance_glossary.md","type":"answerable"},
+  {"question":"What is the guaranteed return of the sample policy?","expected_source":null,"type":"should_abstain"},
+  {"question":"What is the exact claim settlement timeline?","expected_source":null,"type":"should_abstain"}
+]
