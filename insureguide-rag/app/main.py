@@ -2,6 +2,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
+from starlette.concurrency import run_in_threadpool
 
 from app.rag import RAGEngine
 from app.schemas import QueryRequest
@@ -169,7 +170,11 @@ async def review_life_policy_endpoint(file: UploadFile = File(...)):
         raise HTTPException(422, str(exc)) from exc
     if not docs:
         raise HTTPException(422, "No readable text was found. Scanned PDFs are not supported yet.")
+    extracted_text = " ".join(item.get("text", "") for item in docs).lower()
+    policy_signals = ("premium", "sum assured", "life assured", "policyholder", "death benefit", "maturity benefit", "surrender", "nominee", "grace period", "policy term", "free look", "exclusion")
+    if sum(signal in extracted_text for signal in policy_signals) < 2:
+        raise HTTPException(422, "This PDF does not appear to contain life insurance policy wording. Please upload your policy document, not a resume or general PDF.")
     try:
-        return review_life_policy(docs, engine.cfg)
+        return await run_in_threadpool(review_life_policy, docs, engine.cfg)
     except RuntimeError as exc:
         raise HTTPException(502, str(exc)) from exc
