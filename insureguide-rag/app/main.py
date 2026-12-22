@@ -65,7 +65,7 @@ button:hover{background:#0d4869;transform:translateY(-1px)}button:disabled{opaci
 .actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:12px}
 .muted{font-size:12px;color:#8290a2}
 .drop{border:1.5px dashed #b8cad9;border-radius:13px;padding:22px;text-align:center;background:#f8fbfd;transition:.15s}
-.drop.drag{background:#eaf4f9;border-color:#287ba0}
+.drop.drag{background:#eaf4f9;border-color:#287ba0}\n#file{display:block!important;width:100%;max-width:100%;margin:14px auto 8px;padding:10px;border:1px solid #d5dee8;border-radius:10px;background:#fff;font-size:12px;color:#53677c}\n#file::file-selector-button{border:0;border-radius:7px;background:#e7f1f6;color:#155577;padding:9px 12px;margin-right:10px;font-weight:700;cursor:pointer}
 .drop strong{display:block;font-size:13px;margin:8px 0 4px}.drop small{color:#8190a1;font-size:11px}
 .fileicon{width:40px;height:40px;border-radius:12px;margin:auto;background:#e5f0f6;color:#176184;display:grid;place-items:center;font-size:20px}
 #fileName{font-size:12px;color:#245c76;margin-top:10px;overflow-wrap:anywhere}
@@ -100,7 +100,7 @@ ul.clean{padding-left:19px;margin:8px 0;color:#596d82;font-size:12px;line-height
 <div id="qaResult" class="result hidden"><h3>Answer</h3><div id="answer"></div><div id="citations"></div></div>
 </section>
 <section class="panel"><div class="panelhead"><span class="step">02</span><h2>Review a life policy</h2></div><p class="sub">Upload a text-based policy PDF. InsureGuide extracts its contents and creates a customer-friendly review with source page references.</p>
-<div class="drop" id="drop"><div class="fileicon">⇧</div><strong>Drop your policy PDF here</strong><small>or choose a file · PDF only · maximum 10 MB</small><input id="file" type="file" accept="application/pdf,.pdf" class="hidden"><div id="fileName"></div><div class="actions" style="justify-content:center"><button class="secondary" id="chooseBtn" type="button">Choose PDF</button><button id="reviewBtn" type="button" disabled>Review policy ↗</button></div></div>
+<div class="drop" id="drop"><div class="fileicon">⇧</div><strong>Drop your policy PDF here</strong><small>or choose a file · PDF only · maximum 10 MB</small><input id="file" type="file" accept="application/pdf,.pdf" aria-label="Choose a life insurance policy PDF"><div id="fileName"></div><div class="actions" style="justify-content:center"><button id="reviewBtn" type="button" disabled>Review policy ↗</button></div></div>
 <div id="uploadStatus" class="muted" style="margin-top:12px">Your document is processed for this request; it is not saved as a permanent knowledge-base record.</div>
 </section>
 <section class="panel wide"><div class="panelhead"><span class="step">03</span><h2>Policy review results</h2></div><p class="sub">Your analysis will appear here after you upload a policy PDF.</p><div id="reviewOutput" class="muted">No document reviewed yet.</div></section>
@@ -115,7 +115,7 @@ function addText(parent,tag,text,cls){const e=document.createElement(tag);if(cls
 async function ask(){const question=$("q").value.trim();if(question.length<3){$("qaResult").classList.remove("hidden");$("answer").textContent="Please enter a longer question.";return}const btn=$("askBtn");btn.disabled=true;btn.textContent="Searching evidence…";$("qaResult").classList.remove("hidden");$("answer").textContent="Retrieving relevant passages and preparing your answer…";$("citations").replaceChildren();try{const d=await api("/query",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,top_k:4})});$("answer").textContent=d.answer;const h=addText($("citations"),"h3","Retrieved evidence");h.style.marginTop="18px";for(const c of d.citations||[]){addText($("citations"),"div",c.source+" · Page "+(c.page??"N/A")+" · Match "+c.score+"\n"+c.excerpt,"evidence")}}catch(e){$("answer").textContent=e.message}finally{btn.disabled=false;btn.textContent="Ask InsureGuide ↗"}}
 const fileInput=$("file"),drop=$("drop");
 function setFile(f){if(!f)return;if(f.type!=="application/pdf"&&!f.name.toLowerCase().endsWith(".pdf")){$("uploadStatus").textContent="Please select a PDF file.";fileInput.value="";$("reviewBtn").disabled=true;return}if(f.size>10*1024*1024){$("uploadStatus").textContent="File exceeds the 10 MB limit.";fileInput.value="";$("reviewBtn").disabled=true;return}fileInput.files.length&&($("fileName").textContent=f.name);$("fileName").textContent=f.name+" · "+(f.size/1024/1024).toFixed(2)+" MB";$("reviewBtn").disabled=false;$("uploadStatus").textContent="Ready to review. The file will be sent securely to the demo API for processing."}
-$("chooseBtn").addEventListener("click",()=>fileInput.click());fileInput.addEventListener("change",()=>setFile(fileInput.files[0]));
+fileInput.addEventListener("change",()=>setFile(fileInput.files[0]));
 ["dragenter","dragover"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.add("drag")}));
 ["dragleave","drop"].forEach(n=>drop.addEventListener(n,e=>{e.preventDefault();drop.classList.remove("drag")}));
 drop.addEventListener("drop",e=>{const f=e.dataTransfer.files[0];if(!f)return;const dt=new DataTransfer();dt.items.add(f);fileInput.files=dt.files;setFile(f)});
