@@ -16,7 +16,9 @@ def test_home():
     assert response.status_code == 200
     assert "InsureGuide" in response.text
     assert "Review a life policy" in response.text
-    assert "Choose PDF" in response.text
+    assert 'id="file"' in response.text
+    assert 'type="file"' in response.text
+    assert 'accept="application/pdf,.pdf"' in response.text
 
 
 def test_query_requires_index():
