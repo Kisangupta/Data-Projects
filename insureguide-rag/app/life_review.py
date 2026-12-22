@@ -18,8 +18,8 @@ def _local_review(documents):
     ]
     sentences = []
     for doc in documents:
-        text = re.sub(r"\\s+", " ", doc.get("text", "")).strip()
-        for sentence in re.split(r"(?<=[.!?;])\\s+", text):
+        text = re.sub(r"\s+", " ", doc.get("text", "")).strip()
+        for sentence in re.split(r"(?<=[.!?;])\s+", text):
             if len(sentence) > 35:
                 sentences.append((sentence, doc.get("source", "Uploaded PDF"), doc.get("page")))
     all_text = " ".join(x[0] for x in sentences).lower()
@@ -69,7 +69,7 @@ def _local_review(documents):
             "Which documents and deadlines apply when making a claim?"
         ],
         "limitations": ["This is an extractive first-pass review, not a legal or insurance assessment.", "Scanned pages and text not extractable from the PDF are not analysed."],
-        "review_notice": "AI-assisted educational demo only. Verify every term with the insurer and the complete policy wording.",
+        "review_notice": "Automated evidence-extraction demo only. Verify every term with the insurer and the complete policy wording.",
         "analysis_scope": "Evidence-only extraction; no external AI call or market benchmarking was used."
     }
 
