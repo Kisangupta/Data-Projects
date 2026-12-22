@@ -83,7 +83,11 @@ class RAGEngine:
         if not passages or passages[0]["score"] < self.cfg.similarity_threshold:
             return ABSTAIN, True
         if not self.cfg.groq_api_key:
-            return "Evidence retrieved. Configure GROQ_API_KEY to enable generated answers.", True
+            answer = "Based on the indexed documents:\\n\\n" + "\\n\\n".join(
+                f"[{p['source']}, page {p.get('page') or 'N/A'}] {p['text'][:650]}"
+                for p in passages
+            )
+            return answer, False
         evidence = "\n\n".join(
             f"[Source: {p['source']}, page: {p.get('page') or 'N/A'}]\\n{p['text']}" for p in passages
         )
@@ -104,7 +108,11 @@ class RAGEngine:
             return response.json()["choices"][0]["message"]["content"].strip(), False
         except (requests.RequestException, KeyError, ValueError):
             logger.exception("LLM generation failed")
-            return "The language-model service is temporarily unavailable. Please retry.", True
+            answer = "The language-model service is unavailable. Here is the retrieved evidence instead:\\n\\n" + "\\n\\n".join(
+                f"[{p['source']}, page {p.get('page') or 'N/A'}] {p['text'][:650]}"
+                for p in passages
+            )
+            return answer, False
 
     def query(self, question, top_k=4):
         passages = self.retrieve(question, top_k)
