@@ -34,7 +34,7 @@ class RAGEngine:
     def split_text(text, size=850, overlap=140):
         if size < 100 or overlap < 0 or overlap >= size:
             raise ValueError("Require size >= 100 and 0 <= overlap < size")
-        text = re.sub(r"\\s+", " ", text).strip()
+        text = re.sub(r"\s+", " ", text).strip()
         chunks, start = [], 0
         while start < len(text):
             end = min(start + size, len(text))
@@ -95,8 +95,8 @@ class RAGEngine:
             return ABSTAIN, True
         if not self.cfg.groq_api_key:
             return "Evidence retrieved. Configure GROQ_API_KEY to enable generated answers.", True
-        evidence = "\\n\\n".join(
-            f"[Source: {p['source']}, page: {p.get('page') or 'N/A'}]\\n{p['text']}" for p in passages
+        evidence = "\n\n".join(
+            f"[Source: {p['source']}, page: {p.get('page') or 'N/A'}]\n{p['text']}" for p in passages
         )
         system = ("You are InsureGuide, a document-grounded assistant. Answer only from supplied evidence. "
                   "Do not infer policy terms or use outside knowledge. If evidence is insufficient or conflicting, "
@@ -108,7 +108,7 @@ class RAGEngine:
                 headers={"Authorization": f"Bearer {self.cfg.groq_api_key}"},
                 json={"model": self.cfg.groq_model, "temperature": 0.1,
                       "messages": [{"role": "system", "content": system},
-                                   {"role": "user", "content": f"Question: {question}\\n\\nEvidence:\\n{evidence}"}]},
+                                   {"role": "user", "content": f"Question: {question}\n\nEvidence:\n{evidence}"}]},
                 timeout=45,
             )
             response.raise_for_status()
