@@ -1,10 +1,11 @@
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import HTMLResponse
 
 from app.rag import RAGEngine
 from app.schemas import QueryRequest
+from app.life_review import review_life_policy
 
 app = FastAPI(
     title="InsureGuide RAG API",
@@ -59,3 +60,28 @@ def query(req: QueryRequest):
     if engine.count == 0:
         raise HTTPException(503, "The demo knowledge base could not be loaded")
     return engine.query(req.question, req.top_k)
+
+
+@app.post("/review/life-policy")
+async def review_life_policy_endpoint(file: UploadFile = File(...)):
+    """Analyse a customer-provided life insurance policy PDF for review points."""
+    filename = (file.filename or "").strip()
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(400, "Please upload a PDF policy document")
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(400, "The uploaded file is empty")
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(413, "PDF must be 10 MB or smaller")
+    try:
+        docs = engine.parse_file(filename, raw)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+    if not docs:
+        raise HTTPException(422, "No readable text was found in this PDF. Scanned PDFs are not supported yet.")
+    # Index this document for follow-up questions in the current serverless instance.
+    engine.add_documents(docs)
+    try:
+        return review_life_policy(docs, engine.cfg)
+    except RuntimeError as exc:
+        raise HTTPException(502, str(exc)) from exc
