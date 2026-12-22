@@ -74,7 +74,7 @@ def review_life_policy(documents, settings):
                     {"role": "user", "content": user}
                 ]
             },
-            timeout=60,
+            timeout=(8, 25),
         )
         response.raise_for_status()
         content = response.json()["choices"][0]["message"]["content"]
