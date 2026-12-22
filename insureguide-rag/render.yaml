@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: insureguide-rag
+    runtime: docker
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: llama-3.3-70b-versatile
+      - key: STORAGE_DIR
+        value: /app/storage
