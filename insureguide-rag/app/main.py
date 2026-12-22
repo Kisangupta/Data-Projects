@@ -101,7 +101,7 @@ ul.clean{padding-left:19px;margin:8px 0;color:#596d82;font-size:12px;line-height
 <div id="qaResult" class="result hidden"><h3>Answer</h3><div id="answer"></div><div id="citations"></div></div>
 </section>
 <section class="panel"><div class="panelhead"><span class="step">02</span><h2>Review a life policy</h2></div><p class="sub">Upload a text-based policy PDF. InsureGuide extracts its contents and creates a customer-friendly review with source page references.</p>
-<form class="drop" id="reviewForm"><div class="fileicon">⇧</div><strong>Drop your policy PDF here</strong><small>or choose a file · PDF only · maximum 10 MB</small><input id="file" type="file" accept="application/pdf,.pdf" aria-label="Choose a life insurance policy PDF"><div id="fileName"></div><div class="actions" style="justify-content:center"><button id="reviewBtn" type="submit" disabled>Review policy ↗</button></div></form>
+<form class="drop" id="reviewForm"><div class="fileicon">⇧</div><strong>Drop your policy PDF here</strong><small>or choose a file · PDF only · maximum 10 MB</small><input id="file" type="file" accept="application/pdf,.pdf" aria-label="Choose a life insurance policy PDF"><div id="fileName"></div><div class="actions" style="justify-content:center"><button id="reviewBtn" type="submit">Review policy ↗</button></div></form>
 <div id="uploadStatus" class="muted" style="margin-top:12px">Your document is processed for this request; it is not saved as a permanent knowledge-base record.</div>
 </section>
 <section class="panel wide"><div class="panelhead"><span class="step">03</span><h2>Policy review results</h2></div><p class="sub">Your analysis will appear here after you upload a policy PDF.</p><div id="reviewOutput" class="muted">No document reviewed yet.</div></section>
