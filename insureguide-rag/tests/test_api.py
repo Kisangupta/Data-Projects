@@ -84,3 +84,45 @@ def test_rag_returns_evidence_without_api_key():
     answer, abstained = engine.generate("death benefit nominee", passages)
     assert "sample.md" in answer
     assert not abstained
+
+
+def test_policy_review_rejects_resume_text(monkeypatch):
+    resume_text = (
+        "Professional Summary. Data Scientist with work experience in insurance claims. "
+        "Education and technical skills include Python and machine learning. "
+        "Built analytics for insurance policies and claim risk across customer portfolios."
+    )
+    monkeypatch.setattr(
+        main.engine,
+        "parse_file",
+        lambda filename, raw: [{"text": resume_text, "source": filename, "page": 1}],
+    )
+    response = client.post(
+        "/review/life-policy",
+        files={"file": ("Resume_Krishna.pdf", b"%PDF-fake-content", "application/pdf")},
+    )
+    assert response.status_code == 422
+    assert "does not appear to contain life insurance policy wording" in response.json()["detail"]
+
+
+def test_policy_review_accepts_distinctive_policy_wording(monkeypatch):
+    policy_text = (
+        "Policy Number 12345. The life assured is covered under this policy schedule. "
+        "The sum assured is payable as a death benefit. The nominee will receive the maturity benefit."
+    )
+    monkeypatch.setattr(
+        main.engine,
+        "parse_file",
+        lambda filename, raw: [{"text": policy_text, "source": filename, "page": 1}],
+    )
+    monkeypatch.setattr(
+        main,
+        "review_life_policy",
+        lambda docs, cfg: {"policy_type": "Life insurance wording"},
+    )
+    response = client.post(
+        "/review/life-policy",
+        files={"file": ("sample-policy.pdf", b"%PDF-fake-content", "application/pdf")},
+    )
+    assert response.status_code == 200
+    assert response.json()["policy_type"] == "Life insurance wording"
