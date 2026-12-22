@@ -80,10 +80,22 @@ A starter set is in `evaluation/questions.json`. It includes answerable and shou
 pytest -q
 ```
 
-## Deployment
-A Render blueprint is included. Connect this repository, configure `GROQ_API_KEY` as a secret, and use persistent storage mounted at `/app/storage` if supported by the selected plan. Without persistent storage, indexed content may be lost after restart/redeploy.
+## Deployment on Vercel (free Hobby demo)
 
-**Before public use:** add authentication or disable public ingestion, rate limits, upload quotas, CORS restrictions, observability and LLM spend monitoring. This demo is not hardened for unrestricted public traffic.
+The project is configured for Vercel's native Python/FastAPI runtime. The serverless version uses lightweight TF-IDF retrieval instead of Sentence Transformers and FAISS, and loads the bundled synthetic sample documents into memory when an instance starts.
+
+1. Import `Kisangupta/Data-Projects` into Vercel.
+2. Set the Vercel project **Root Directory** to `insureguide-rag`.
+3. Let Vercel detect the Python/FastAPI framework. Do not set a custom build or start command.
+4. Add these environment variables:
+   - `GROQ_API_KEY`: your Groq API key (secret)
+   - `GROQ_MODEL`: `openai/gpt-oss-120b`
+   - `SIMILARITY_THRESHOLD`: `0.08`
+5. Deploy. The public homepage is the recruiter demo; `/health` reports service status and indexed sample chunks, and `/docs` exposes the API schema.
+
+The Vercel version is intentionally a controlled portfolio demo: it uses a small bundled synthetic corpus and in-memory retrieval. Serverless instances can restart, so user uploads and runtime changes are not persistent. The public demo does not expose document upload. Do not submit confidential, personal or customer information.
+
+For local Docker development, the Dockerfile remains available. For production insurance use, add authentication, tenant isolation, persistent storage, rate limits, audit logs, upload scanning and a reviewed evaluation benchmark.
 
 ## Limitations and next steps
 - Scanned PDFs need OCR; current parsing extracts embedded text.
