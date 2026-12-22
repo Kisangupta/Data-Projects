@@ -30,7 +30,7 @@ flowchart TD
 - **Embeddings:** Sentence Transformers `all-MiniLM-L6-v2`
 - **Vector retrieval:** FAISS exact inner-product search over normalized vectors
 - **Generation:** Groq API with configurable Llama model
-- **Packaging/deployment:** Docker, Render blueprint
+- **Packaging/deployment:** Docker for local use; Vercel Python/FastAPI serverless runtime for the public demo
 - **Quality:** Pytest and GitHub Actions CI
 
 ## Features
