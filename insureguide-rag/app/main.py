@@ -171,9 +171,29 @@ async def review_life_policy_endpoint(file: UploadFile = File(...)):
     if not docs:
         raise HTTPException(422, "No readable text was found. Scanned PDFs are not supported yet.")
     extracted_text = " ".join(item.get("text", "") for item in docs).lower()
-    policy_signals = ("premium", "sum assured", "life assured", "policyholder", "death benefit", "maturity benefit", "surrender", "nominee", "grace period", "policy term", "free look", "exclusion")
-    if len(extracted_text) < 300 or sum(signal in extracted_text for signal in policy_signals) < 1:
-        raise HTTPException(422, "This PDF does not appear to contain life insurance policy wording. Please upload your policy document, not a resume or general PDF.")
+    # Require multiple distinctive policy-wording signals. Generic words such as
+    # "premium", "claim", or "insurance" also appear in resumes and reports.
+    policy_signals = (
+        "sum assured", "life assured", "premium payment term", "policy number",
+        "policy schedule", "death benefit", "maturity benefit", "surrender value",
+        "free look period", "grace period", "nominee", "policyholder",
+    )
+    resume_signals = (
+        "work experience", "professional summary", "technical skills",
+        "curriculum vitae", "data scientist", "education",
+    )
+    policy_signal_count = sum(signal in extracted_text for signal in policy_signals)
+    resume_signal_count = sum(signal in extracted_text for signal in resume_signals)
+    if (
+        len(extracted_text) < 300
+        or policy_signal_count < 2
+        or (resume_signal_count >= 2 and policy_signal_count < 3)
+    ):
+        raise HTTPException(
+            422,
+            "This PDF does not appear to contain life insurance policy wording. "
+            "Please upload your policy document, not a resume or general PDF.",
+        )
     try:
         return await run_in_threadpool(review_life_policy, docs, engine.cfg)
     except RuntimeError as exc:
